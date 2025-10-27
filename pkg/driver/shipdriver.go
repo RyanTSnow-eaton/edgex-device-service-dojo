@@ -34,15 +34,18 @@ type Ship struct {
 }
 
 type ShipDriver struct {
-	// Requied EdgeX structures in the device service
-	sdk             interfaces.DeviceServiceSDK
-	lc              logger.LoggingClient
+	// Required EdgeX structures in the device service
+	sdk           interfaces.DeviceServiceSDK
+	lc            logger.LoggingClient
+	asyncCh       chan<- *sdkModels.AsyncValues
+	serviceConfig *config.ServiceConfig
+
+	// Related to device discovery, not used in this demonstration
 	stopDiscovery   stopDiscoveryState
 	stopProfileScan stopProfileScanState
-	asyncCh         chan<- *sdkModels.AsyncValues
 	deviceCh        chan<- []sdkModels.DiscoveredDevice
-	serviceConfig   *config.ServiceConfig
-	// Below are our specific data structures
+
+	// Below are our protocol specific data structures
 	serverConnection net.Conn
 	shipCache        map[string]Ship
 	mu               sync.Mutex // to protect our shipCache map
