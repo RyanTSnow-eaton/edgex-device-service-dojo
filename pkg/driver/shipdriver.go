@@ -174,8 +174,6 @@ func (s *ShipDriver) ProcessCustomConfigChanges(rawWritableConfig interface{}) {
 // HandleReadCommands triggers a protocol Read operation for the specified device.
 func (s *ShipDriver) HandleReadCommands(deviceName string, protocols map[string]models.ProtocolProperties, reqs []sdkModels.CommandRequest) (res []*sdkModels.CommandValue, err error) {
 	s.lc.Debugf("ShipDriver.HandleReadCommands: protocols: %v resource: %v attributes: %v", protocols, reqs[0].DeviceResourceName, reqs[0].Attributes)
-	s.PollShips() // This will poll the game server, then update our ship cache with the new data.
-
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -184,6 +182,11 @@ func (s *ShipDriver) HandleReadCommands(deviceName string, protocols map[string]
 
 	res = make([]*sdkModels.CommandValue, 0)
 	for _, req := range reqs {
+
+		if req.Attributes["poll"].(bool) {
+			s.PollShips()
+		}
+
 		var cv *sdkModels.CommandValue
 		switch req.DeviceResourceName {
 		case "row":
@@ -213,13 +216,8 @@ func (s *ShipDriver) HandleReadCommands(deviceName string, protocols map[string]
 	return
 }
 
-// Polls the server and updates our local ship cache
-// Locks the cache mutex
+// Polls the server and updates our local ship cache, caller expected to lock ship cache
 func (s *ShipDriver) PollShips() {
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
 	protocol.PollPositions(s.serverConnection)
 	pollResp := <-s.pollChan
 

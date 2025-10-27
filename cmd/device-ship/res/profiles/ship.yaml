@@ -8,6 +8,8 @@ deviceResources:
     properties:
         valueType: "Int32"
         readWrite: "RW"
+    attributes:
+        poll: true
   -
     name: "col"
     isHidden: true
@@ -15,18 +17,24 @@ deviceResources:
     properties:
         valueType: "Int32"
         readWrite: "R"
+    attributes:
+        poll: true
   -
     name: "health"
     isHidden: false
     properties:
       valueType: "Int32"
       readWrite: "R"
+    attributes:
+        poll: true
   - 
     name: "distanceFromAsteroid"
     isHidden: false
     properties:
       valueType: "Int32"
       readWrite: "R"
+    attributes:
+        poll: true
 
 deviceCommands:
   -
