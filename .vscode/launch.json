@@ -1,0 +1,22 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Launch Device Ship Service",
+            "type": "go",
+            "request": "launch",
+            "mode": "debug",
+            "program": "${workspaceFolder}/cmd/device-ship",
+            "cwd": "${workspaceFolder}/cmd/device-ship",
+            "args": [
+                "-o",
+                "-d",
+                "-cp=keeper.http://localhost:59890",
+                "--registry"
+            ],
+            "env": {
+                "EDGEX_SECURITY_SECRET_STORE": "false"
+            }
+        }
+    ]
+}

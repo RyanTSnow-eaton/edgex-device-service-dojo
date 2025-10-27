@@ -1,0 +1,77 @@
+syntax = "proto3";
+
+package spaceship;
+
+option go_package = "protocol";
+
+// Client -> Server Messages
+
+message AddShipRequest {
+  string ship_id = 1;
+  int32 row = 2;          // 1-10
+  string shape = 3;       // Single character
+  int32 speed = 4;        // 1, 2, or 3
+}
+
+message FireCommand {
+  string ship_id = 1;
+}
+
+message ChangeRowCommand {
+  string ship_id = 1;
+  int32 new_row = 2;  // 1-10
+}
+
+message PollRequest {
+  // Empty - just requests all ship positions
+}
+
+message ClientMessage {
+  oneof message {
+    AddShipRequest add_ship = 1;
+    FireCommand fire = 2;
+    PollRequest poll = 3;
+    ChangeRowCommand change_row = 4;
+  }
+}
+
+// Server -> Client Messages
+
+message ShipPosition {
+  string ship_id = 1;
+  int32 row = 2;
+  int32 column = 3;
+  int32 health = 4;
+  int32 distance_to_finish = 5;
+  int32 distance_to_closest_asteroid = 6;
+}
+
+message PollResponse {
+  repeated ShipPosition ships = 1;
+}
+
+enum EventType {
+  MOVED = 0;
+  HIT_ASTEROID = 1;
+  DESTROYED = 2;
+  REACHED_FINISH = 3;
+  FIRED_LASER = 4;
+  CHANGED_ROW = 5;
+}
+
+message ShipEvent {
+  EventType event_type = 1;
+  string ship_id = 2;
+  int32 health = 3;
+  int32 distance_to_closest_asteroid = 4;
+  int32 distance_to_finish = 5;
+  int32 row = 6;
+  int32 column = 7;
+}
+
+message ServerMessage {
+  oneof message {
+    PollResponse poll_response = 1;
+    ShipEvent event = 2;
+  }
+}

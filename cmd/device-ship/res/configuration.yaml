@@ -1,0 +1,32 @@
+Writable:
+  LogLevel: INFO
+  Reading:
+    ReadingUnits: true
+  Telemetry:
+    Metrics: 
+      # All service's custom metric names must be present in this list. All common metric names are in the Common Config
+      ReadCommandsExecuted: true
+Service:
+  Host: "localhost"
+  Port: 59999 # Device service are assigned the 599xx range
+  StartupMsg: device simple started
+
+MessageBus:
+  Optional:
+    ClientId: device-ship
+
+# Example overriding of Common Config settings
+Device:
+  AsyncBufferSize: 1
+  # These have common values (currently), but must be here for service local env overrides to apply when customized
+  ProfilesDir: ./res/profiles
+  DevicesDir: ./res/devices
+
+# Example structured custom configuration
+ShipCustom:
+  ShipServerAddress: localhost
+  ShipServerPort: 8888
+  ProfilePerformance: false
+  AllowedShapes: [ ">", "H", ")"]
+  Writable:
+    MaxShips: 4

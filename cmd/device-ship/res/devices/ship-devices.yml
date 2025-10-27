@@ -1,0 +1,19 @@
+deviceList:
+  - name: Ship-01
+    profileName: ship
+    description: Example of Ship Device
+    protocols:
+      ship:
+        id: "s1"
+        speed: 3
+        startingRow: 2
+        shape: "H"
+  - name: LaserShip-01
+    profileName: lasership
+    description: Example of Ship Device equipped with a laser
+    protocols:
+      ship:
+        id: "ls1"
+        speed: 1
+        startingRow: 5
+        shape: ">"

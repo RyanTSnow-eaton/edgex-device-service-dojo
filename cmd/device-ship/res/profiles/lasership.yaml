@@ -1,0 +1,57 @@
+apiVersion: "v3"
+name: "lasership"
+deviceResources:
+  -
+    name: "laser"
+    isHidden: true
+    properties:
+        valueType: "Bool"
+        readWrite: "W"
+  -
+    name: "row"
+    isHidden:  true
+    description: "Y position of the ship"
+    properties:
+        valueType: "Int32"
+        readWrite: "RW"
+  -
+    name: "col"
+    isHidden: true
+    description: "X position of the ship"
+    properties:
+        valueType: "Int32"
+        readWrite: "R"
+  -
+    name: "health"
+    isHidden: false
+    properties:
+      valueType: "Int32"
+      readWrite: "R"
+  - 
+    name: "distanceFromAsteroid"
+    isHidden: false
+    properties:
+      valueType: "Int32"
+      readWrite: "R"
+
+deviceCommands:
+  -
+    name: "position"
+    isHidden: false
+    readWrite: "R"
+    resourceOperations:
+      - { deviceResource: "row", defaultValue: "0" }
+      - { deviceResource: "col", defaultValue: "0" }
+      - { deviceResource: "distanceFromAsteroid", defaultValue: "0" }
+  -
+    name: "fireLaser"
+    isHidden: false
+    readWrite: "W"
+    resourceOperations:
+      - { deviceResource: "laser" }
+  -
+    name: "changeRow"
+    isHidden: false
+    readWrite: "W"
+    resourceOperations:
+      - { deviceResource: "row"}
