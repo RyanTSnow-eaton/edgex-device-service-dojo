@@ -137,7 +137,7 @@ func (s *ShipDriver) Start() error {
 
 func (s *ShipDriver) HandleShipEvents() {
 	for event := range s.shipEventChan {
-		s.lc.Infof("New Ship Event: %s", event.String())
+		s.lc.Debugf("New Ship Event: %s", event.String())
 		s.asyncCh <- s.asyncUpdate(event)
 	}
 }
@@ -174,27 +174,12 @@ func (s *ShipDriver) ProcessCustomConfigChanges(rawWritableConfig interface{}) {
 // HandleReadCommands triggers a protocol Read operation for the specified device.
 func (s *ShipDriver) HandleReadCommands(deviceName string, protocols map[string]models.ProtocolProperties, reqs []sdkModels.CommandRequest) (res []*sdkModels.CommandValue, err error) {
 	s.lc.Debugf("ShipDriver.HandleReadCommands: protocols: %v resource: %v attributes: %v", protocols, reqs[0].DeviceResourceName, reqs[0].Attributes)
+	s.PollShips() // This will poll the game server, then update our ship cache with the new data.
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	queryId := protocols["ship"]["id"].(string)
-
-	protocol.PollPositions(s.serverConnection)
-	pollResp := <-s.pollChan
-
-	s.lc.Infof("Got poll response: %s", pollResp.String())
-
-	for _, newShipData := range pollResp.Ships {
-		if updateShip, ok := s.shipCache[newShipData.ShipId]; ok {
-			updateShip.health = int(newShipData.Health)
-			updateShip.col = int(newShipData.Column)
-			updateShip.row = int(newShipData.Row)
-			updateShip.distanceToAsteroid = int(newShipData.DistanceToClosestAsteroid)
-			s.shipCache[newShipData.ShipId] = updateShip
-		}
-	}
-
 	queryShip := s.shipCache[queryId]
 
 	res = make([]*sdkModels.CommandValue, 0)
@@ -226,6 +211,29 @@ func (s *ShipDriver) HandleReadCommands(deviceName string, protocols map[string]
 		res = append(res, cv)
 	}
 	return
+}
+
+// Polls the server and updates our local ship cache
+// Locks the cache mutex
+func (s *ShipDriver) PollShips() {
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	protocol.PollPositions(s.serverConnection)
+	pollResp := <-s.pollChan
+
+	s.lc.Infof("Got poll response: %s", pollResp.String())
+
+	for _, newShipData := range pollResp.Ships {
+		if updateShip, ok := s.shipCache[newShipData.ShipId]; ok {
+			updateShip.health = int(newShipData.Health)
+			updateShip.col = int(newShipData.Column)
+			updateShip.row = int(newShipData.Row)
+			updateShip.distanceToAsteroid = int(newShipData.DistanceToClosestAsteroid)
+			s.shipCache[newShipData.ShipId] = updateShip
+		}
+	}
 }
 
 // HandleWriteCommands passes a slice of CommandRequest struct each representing
@@ -434,6 +442,7 @@ func (s *ShipDriver) asyncUpdate(event *protocol.ShipEvent) *sdkModels.AsyncValu
 	var ship Ship
 
 	for _, cacheShip := range s.shipCache {
+		// using edgex device name, not ship id, as our keys in our ship cache, need to match on the ID per protocol spec
 		if cacheShip.id == event.ShipId {
 			cacheShip.col = int(event.Column)
 			cacheShip.health = int(event.Health)
@@ -471,13 +480,13 @@ func (s *ShipDriver) asyncUpdate(event *protocol.ShipEvent) *sdkModels.AsyncValu
 	}
 	updateValues = append(updateValues, health)
 
-	positionUpdate := &sdkModels.AsyncValues{
+	asyncUpdate := &sdkModels.AsyncValues{
 		DeviceName:    ship.name,
 		SourceName:    "asyncUpdate",
 		CommandValues: updateValues,
 	}
 
-	return positionUpdate
+	return asyncUpdate
 }
 
 func parseToInt(value interface{}) (int, error) {
