@@ -2,7 +2,7 @@
 
 A simple fun example of how to use the EdgeX golang based Device Service SDK
 
-You can find the device serice SDK here: https://github.com/edgexfoundry/device-sdk-go
+You can find the device service SDK here: https://github.com/edgexfoundry/device-sdk-go
 
 ## Useful resources:
 EdgeX documentation: https://docs.edgexfoundry.org/4.0/
