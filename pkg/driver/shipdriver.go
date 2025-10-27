@@ -184,7 +184,7 @@ func (s *ShipDriver) HandleReadCommands(deviceName string, protocols map[string]
 
 		res = append(res, cv)
 	}
-	return
+	return res, nil
 }
 
 // HandleWriteCommands passes a slice of CommandRequest struct each representing
