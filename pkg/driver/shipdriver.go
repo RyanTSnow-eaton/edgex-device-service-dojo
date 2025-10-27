@@ -90,6 +90,7 @@ func (s *ShipDriver) Initialize(sdk interfaces.DeviceServiceSDK) error {
 	}
 
 	// Here is we start our protocol specific "initialization"
+	s.lc.Info("Connecting to ship server")
 	conn, err := net.Dial("udp", fmt.Sprintf("%s:%d", s.serviceConfig.ShipCustom.ShipServerAddress, s.serviceConfig.ShipCustom.ShipServerPort))
 
 	if err != nil {
@@ -248,7 +249,7 @@ func (s *ShipDriver) HandleWriteCommands(deviceName string, protocols map[string
 		case "row":
 			newRow, err := params[i].Int32Value()
 			if err != nil {
-				err = fmt.Errorf("ShipDriver.HandleWriteCommands; the data type of parameter should be Int64, parameter: %s", params[i].String())
+				err = fmt.Errorf("ShipDriver.HandleWriteCommands; the data type of parameter should be Int32, parameter: %s", params[i].String())
 				return err
 			}
 
