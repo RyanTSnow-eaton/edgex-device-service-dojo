@@ -142,35 +142,6 @@ func (s *ShipDriver) HandleShipEvents() {
 	}
 }
 
-// ProcessCustomConfigChanges ...
-func (s *ShipDriver) ProcessCustomConfigChanges(rawWritableConfig interface{}) {
-	updated, ok := rawWritableConfig.(*config.ShipWritable)
-	if !ok {
-		s.lc.Error("unable to process custom config updates: Can not cast raw config to type 'ShipWritable'")
-		return
-	}
-
-	s.lc.Info("Received configuration updates for 'ShipCustom.Writable' section")
-
-	previous := s.serviceConfig.ShipCustom.Writable
-	s.serviceConfig.ShipCustom.Writable = *updated
-
-	if reflect.DeepEqual(previous, *updated) {
-		s.lc.Info("No changes detected")
-		return
-	}
-
-	// Now check to determine what changed.
-	// In this example we only have the one writable setting,
-	// so the check is not really need but left here as an example.
-	// Since this setting is pulled from configuration each time it is need, no extra processing is required.
-	// This may not be true for all settings, such as external host connection info, which
-	// may require re-establishing the connection to the external host for example.
-	// if previous.DiscoverSleepDurationSecs != updated.DiscoverSleepDurationSecs {
-	// 	s.lc.Infof("DiscoverSleepDurationSecs changed to: %d", updated.DiscoverSleepDurationSecs)
-	// }
-}
-
 // HandleReadCommands triggers a protocol Read operation for the specified device.
 func (s *ShipDriver) HandleReadCommands(deviceName string, protocols map[string]models.ProtocolProperties, reqs []sdkModels.CommandRequest) (res []*sdkModels.CommandValue, err error) {
 	s.lc.Debugf("ShipDriver.HandleReadCommands: protocols: %v resource: %v attributes: %v", protocols, reqs[0].DeviceResourceName, reqs[0].Attributes)
@@ -214,24 +185,6 @@ func (s *ShipDriver) HandleReadCommands(deviceName string, protocols map[string]
 		res = append(res, cv)
 	}
 	return
-}
-
-// Polls the server and updates our local ship cache, caller expected to lock ship cache
-func (s *ShipDriver) PollShips() {
-	protocol.PollPositions(s.serverConnection)
-	pollResp := <-s.pollChan
-
-	s.lc.Infof("Got poll response: %s", pollResp.String())
-
-	for _, newShipData := range pollResp.Ships {
-		if updateShip, ok := s.shipCache[newShipData.ShipId]; ok {
-			updateShip.health = int(newShipData.Health)
-			updateShip.col = int(newShipData.Column)
-			updateShip.row = int(newShipData.Row)
-			updateShip.distanceToAsteroid = int(newShipData.DistanceToClosestAsteroid)
-			s.shipCache[newShipData.ShipId] = updateShip
-		}
-	}
 }
 
 // HandleWriteCommands passes a slice of CommandRequest struct each representing
@@ -348,28 +301,6 @@ func (s *ShipDriver) RemoveDevice(deviceName string, protocols map[string]models
 	return nil
 }
 
-// Discover triggers protocol specific device discovery, which is an asynchronous operation.
-// Devices found as part of this discovery operation are written to the channel devices.
-func (s *ShipDriver) Discover() error {
-
-	// TODO - Protocol specific code that would "listen" for a new device, the following go
-	// code is the glue needed to actually register the device with the device service.
-
-	proto := make(map[string]models.ProtocolProperties)
-	proto["ship"] = map[string]any{"Address": "Ship02", "Port": 301}
-
-	device2 := sdkModels.DiscoveredDevice{
-		Name:        "Ship-Device02",
-		Protocols:   proto,
-		Description: "found by discovery",
-		Labels:      []string{"auto-discovery"},
-	}
-
-	res := []sdkModels.DiscoveredDevice{device2}
-	s.deviceCh <- res
-	return nil
-}
-
 func (s *ShipDriver) ValidateDevice(device models.Device) error {
 
 	_, ok := device.Protocols["ship"]
@@ -391,46 +322,6 @@ func (s *ShipDriver) ValidateDevice(device models.Device) error {
 	}
 
 	return nil
-}
-
-func (s *ShipDriver) ProfileScan(payload requests.ProfileScanRequest) (models.DeviceProfile, error) {
-	return models.DeviceProfile{}, nil
-}
-
-func (s *ShipDriver) StopDeviceDiscovery(options map[string]any) {
-	s.lc.Debugf("StopDeviceDiscovery called: options=%v", options)
-	s.setStopDeviceDiscovery(true)
-}
-
-func (s *ShipDriver) StopProfileScan(device string, options map[string]any) {
-	s.lc.Debugf("StopProfileScan called: options=%v", options)
-	s.setStopProfileScan(device, true)
-}
-
-func (s *ShipDriver) getStopDeviceDiscovery() bool {
-	s.stopDiscovery.locker.RLock()
-	defer s.stopDiscovery.locker.RUnlock()
-	return s.stopDiscovery.stop
-}
-
-func (s *ShipDriver) setStopDeviceDiscovery(stop bool) {
-	s.stopDiscovery.locker.Lock()
-	defer s.stopDiscovery.locker.Unlock()
-	s.stopDiscovery.stop = stop
-	s.lc.Debugf("set stopDeviceDiscovery to %v", stop)
-}
-
-func (s *ShipDriver) getStopProfileScan(device string) bool {
-	s.stopProfileScan.locker.RLock()
-	defer s.stopProfileScan.locker.RUnlock()
-	return s.stopProfileScan.stop[device]
-}
-
-func (s *ShipDriver) setStopProfileScan(device string, stop bool) {
-	s.stopProfileScan.locker.Lock()
-	defer s.stopProfileScan.locker.Unlock()
-	s.stopProfileScan.stop[device] = stop
-	s.lc.Debugf("set stopProfileScan to %v", stop)
 }
 
 func (s *ShipDriver) asyncUpdate(event *protocol.ShipEvent) *sdkModels.AsyncValues {
@@ -506,4 +397,114 @@ func parseToInt(value interface{}) (int, error) {
 	default:
 		return 0, fmt.Errorf("unsupported type %T for integer conversion", v)
 	}
+}
+
+// Polls the server and updates our local ship cache, caller expected to lock ship cache
+func (s *ShipDriver) PollShips() {
+	protocol.PollPositions(s.serverConnection)
+	pollResp := <-s.pollChan
+
+	s.lc.Infof("Got poll response: %s", pollResp.String())
+
+	for _, newShipData := range pollResp.Ships {
+		if updateShip, ok := s.shipCache[newShipData.ShipId]; ok {
+			updateShip.health = int(newShipData.Health)
+			updateShip.col = int(newShipData.Column)
+			updateShip.row = int(newShipData.Row)
+			updateShip.distanceToAsteroid = int(newShipData.DistanceToClosestAsteroid)
+			s.shipCache[newShipData.ShipId] = updateShip
+		}
+	}
+}
+
+// Functions related to device discovery, unused in this demo, but needed for the protocol driver interface
+func (s *ShipDriver) ProfileScan(payload requests.ProfileScanRequest) (models.DeviceProfile, error) {
+	return models.DeviceProfile{}, nil
+}
+
+func (s *ShipDriver) StopDeviceDiscovery(options map[string]any) {
+	s.lc.Debugf("StopDeviceDiscovery called: options=%v", options)
+	s.setStopDeviceDiscovery(true)
+}
+
+func (s *ShipDriver) StopProfileScan(device string, options map[string]any) {
+	s.lc.Debugf("StopProfileScan called: options=%v", options)
+	s.setStopProfileScan(device, true)
+}
+
+func (s *ShipDriver) getStopDeviceDiscovery() bool {
+	s.stopDiscovery.locker.RLock()
+	defer s.stopDiscovery.locker.RUnlock()
+	return s.stopDiscovery.stop
+}
+
+func (s *ShipDriver) setStopDeviceDiscovery(stop bool) {
+	s.stopDiscovery.locker.Lock()
+	defer s.stopDiscovery.locker.Unlock()
+	s.stopDiscovery.stop = stop
+	s.lc.Debugf("set stopDeviceDiscovery to %v", stop)
+}
+
+func (s *ShipDriver) getStopProfileScan(device string) bool {
+	s.stopProfileScan.locker.RLock()
+	defer s.stopProfileScan.locker.RUnlock()
+	return s.stopProfileScan.stop[device]
+}
+
+func (s *ShipDriver) setStopProfileScan(device string, stop bool) {
+	s.stopProfileScan.locker.Lock()
+	defer s.stopProfileScan.locker.Unlock()
+	s.stopProfileScan.stop[device] = stop
+	s.lc.Debugf("set stopProfileScan to %v", stop)
+}
+
+// Discover triggers protocol specific device discovery, which is an asynchronous operation.
+// Devices found as part of this discovery operation are written to the channel devices.
+func (s *ShipDriver) Discover() error {
+
+	// TODO - Protocol specific code that would "listen" for a new device, the following go
+	// code is the glue needed to actually register the device with the device service.
+
+	proto := make(map[string]models.ProtocolProperties)
+	proto["ship"] = map[string]any{"Address": "Ship02", "Port": 301}
+
+	device2 := sdkModels.DiscoveredDevice{
+		Name:        "Ship-Device02",
+		Protocols:   proto,
+		Description: "found by discovery",
+		Labels:      []string{"auto-discovery"},
+	}
+
+	res := []sdkModels.DiscoveredDevice{device2}
+	s.deviceCh <- res
+	return nil
+}
+
+// ProcessCustomConfigChanges ...
+func (s *ShipDriver) ProcessCustomConfigChanges(rawWritableConfig interface{}) {
+	updated, ok := rawWritableConfig.(*config.ShipWritable)
+	if !ok {
+		s.lc.Error("unable to process custom config updates: Can not cast raw config to type 'ShipWritable'")
+		return
+	}
+
+	s.lc.Info("Received configuration updates for 'ShipCustom.Writable' section")
+
+	previous := s.serviceConfig.ShipCustom.Writable
+	s.serviceConfig.ShipCustom.Writable = *updated
+
+	if reflect.DeepEqual(previous, *updated) {
+		s.lc.Info("No changes detected")
+		return
+	}
+
+	// Now check to determine what changed.
+	// In this example we only have the one writable setting,
+	// so the check is not really need but left here as an example.
+	// Since this setting is pulled from configuration each time it is need, no extra processing is required.
+	// This may not be true for all settings, such as external host connection info, which
+	// may require re-establishing the connection to the external host for example.
+	// if previous.DiscoverSleepDurationSecs != updated.DiscoverSleepDurationSecs {
+	// 	s.lc.Infof("DiscoverSleepDurationSecs changed to: %d", updated.DiscoverSleepDurationSecs)
+	// }
 }
